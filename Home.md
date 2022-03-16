@@ -1,1 +1,1 @@
-Welcome to the singularity wiki!
+Welcome to the singularity wiki! -
