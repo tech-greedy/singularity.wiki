@@ -42,5 +42,4 @@ min_replicas = 3
 
 [retrieval]
 enabled = true
-
 ```
