@@ -1,0 +1,56 @@
+# Overall User Experience
+## Software Installation
+As a user of this software, I can go to this project's Github release page and download the binaries for my platform and CPU architecture. Alternatively, I can also clone the Github repo and build from source with one command, i.e. `make all`
+
+## Software Configuration
+The software needs be run as a daemon service with a client library interacting with the service. The software is modularized and can choose specific modules to start with. This is beneficial if the user only wants to use a certain module of the software or the user chooses to deploy different modules to different infrastructure. A default configuration is good enough for a first time user. An example of the config file to demonstrate the modularization. For the full explanation of the configuration, see [Configuration](Configuration.md)
+```yaml
+[DealPreparation]
+Enabled = true
+[DealMaking]
+Enabled = true
+```
+
+## Start the Daemon service
+The user can run the service directly with command 
+```bash
+singularity run
+```
+
+## Interact with the Daemon service
+When the daemon runs, it will stand up two ports for user interaction. 
+
+One is a Web API where the user call to upload files, manage deals and monitor status. The user can either make a request directly, i.e. via curl
+```bash
+curl -X "GET" "http://127.0.0.1:3000/api/getstatus"
+```
+, or use the client CLI to interact with the API, i.e.
+```bash
+singularity get-status
+```
+
+Another one is a website where the user can interact with directly.
+
+## Prepare a dataset
+To prepare a dataset for dealmaking, the user needs to store the dataset in a filesystem structure and then send the path of the dataset to the service, i.e.
+```bash
+singularity upload /mnt/dataset/ --name test_dataset
+```
+If the dataset already hosted on AWS S3, Azure Blob Storage or Google Cloud Storage, the user can first mount them to local filesystem using fuse tools such as [goofys](https://github.com/kahing/goofys). If the user has singularity service deployed in multiple servers, he will need to ensure all of them have access to the dataset folder.
+During this step, CAR files will be generated along with all metadata required for dealmaking. Those files will be hosted on an HTTP service to serve the car files to storage providers.
+
+## Make Deals
+Once the deal is prepared, the user can then define dealmaking strategy for this dataset, i.e.
+```bash
+singularity replicate --name test_dataset --min_copies 3 --criteria "panko.success_rate > 0.90" --criteria "id in (f01111,f02222,f03333)" --from f3xxxxxxxxxxxxx
+```
+For example, the above will initiate dealmaking process with certain storage provider selection critiria and minimum copy of the data. It's also possible to prepare dataset and make deals at the same time. This will start sending out deals as soon as an archive is generated, i.e.
+```bash
+singularity upload /mnt/dataset/ --name test_dataset --replicate --min_copies 3 --criteria "panko.success_rate > 0.90" --criteria "id in (f01111,f02222,f03333)" --from f3xxxxxxxxxxxxx
+```
+
+## Retrieve Deals
+The end users should be able to download any part of this dataset easily via CLI
+```bash
+singularity retrieve --name test_dataset --path path/to/a/video.mp4 --output .
+```
