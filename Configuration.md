@@ -2,7 +2,7 @@
 [connection]
 orchestrator_url = "http://127.0.0.1:3001"
 indexer_url = "http://127.0.0.1:3002"
-http_hosting_url = "http://127.0.0.1:79"
+http_hosting_url = "http://127.0.0.1:80"
 
 [orchestrator]
 enabled = true
