@@ -429,6 +429,10 @@ POST /retrieval
 4. Make partial/full retrieval with storage providers according to connection speed or user supplied preference
 5. Merge the file locally
 
+## Client CLI
+### Purpose
+Interact with Orchestrator Service API to prepare deal, make replication request and monitor progress.
+
 ## Retrieval Client CLI
 ### Purpose
 Interact with Retrieval Service to download something. It's a light wrapper around the Retrieval Service API
