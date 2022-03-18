@@ -141,6 +141,25 @@ POST /work_complete?worker_id=<worker_id>&work_id=<work_id>
     "filename": "<cid>.car"
 }
 ```
+#### API - Get deal preparation status
+**Request**
+```
+GET /preparation_status
+```
+**Response**
+```json
+[
+    {
+        "dataset_id": "id",
+        "dataset_name": "name",
+        "dataset_path": "path",
+        "scanned": true,
+        "generation_complete": 10,
+        "generation_inprogress": 2,
+        "generation_total": 50
+    }
+]
+```
 ### Proposal Tracking Module
 #### Purpose
 Periodically update the status for each proposal_cid and deal_id
@@ -155,7 +174,7 @@ db_path = "~/singularity/proposal_tracking/data.db
 ```
 #### Database Models
 ```
-table deals (replication_request_id, client, provider, proposal_cid, data_cid, deal_id, sector_id, status)
+table deals (replication_request_id, client, provider, proposal_cid, data_cid, deal_id, sector_id, expiration, status)
 ```
 #### Implementation
 Subscribe to lotus daemon chain notification
@@ -198,6 +217,24 @@ POST /replicate
         ["filrep.success_rate", "gt", 0.5],
     ]
 }
+```
+#### API - Get replication status
+**Request**
+```
+GET /replication_status
+```
+**Response**
+```json
+[
+    {
+        "dataset_id": "id",
+        "dataset_name": "name",
+        "replication_factor": 1.5,
+        "replication_complete": 10,
+        "replication_inprogress": 2,
+        "replication_total": 50
+    }
+]
 ```
 
 ### Ranking Module
@@ -247,12 +284,13 @@ POST /ranking/lookup
 ### Purpose
 Every minute, poll for a task from orchestrator. See [Poll for work](#api---get-work)
 * If it's a task to scan the dataset, then start scanning the dataset and respond with the file strucure within each CAR archives whever that information is ready. See [Request for completing scanning work](#api---report-work-complete---for-completing-scanning-work)
-* If the task is to prepare the CAR archive, then start adding files to ipfs library and stream it out to the output directory while calculating commp at the same time. This process should not take extra memory. Output file will be named after their own cid, i.e. `<cid>.car`. Report back when the work is finished. See [Request for completing preparation work](#api---report-work-complete---for-completing-preparation-work). Also update indexer about the generated ipld dag structure. See [TBD](#tbd)
+* If the task is to prepare the CAR archive, then start adding files to ipfs library and stream it out to the output directory while calculating commp at the same time. This process should not take extra memory. Output file will be named after their own cid, i.e. `<cid>.car`. Report back when the work is finished. See [Request for completing preparation work](#api---report-work-complete---for-completing-preparation-work). Also update indexer about the generated ipld dag structure. See [Indexer API - add index](#api---add-index)
 * Every minute, report health to orchestrator so the orchestrator knows it is still working on the task. See [Report Health Check](#api---report-health-check)
 ### Configuration
 ```toml
 [connection]
 orchestrator_api = "http://127.0.0.1:3001"
+indexer_api = "http://0.0.0.0:3002"
 [deal_preparation_worker]
 enabled = true
 paralleism = 2
@@ -264,6 +302,7 @@ car_dir = "~/.singularity/cars"
 A simple HTTP server that hosts the CAR files
 ```toml
 [http_hosting_service]
+enabled = true
 bind = "0.0.0.0"
 port = 80
 car_dir = "~/.singularity/http_hosting/"
@@ -278,12 +317,12 @@ full_node_api = "http://127.0.0.1:1234"
 full_node_token = "token"
 [deal_making_service]
 enabled = true
-bind = 127.0.0.1
+bind = "127.0.0.1"
 port = 3003
 ```
 ### API to make deal
 **Request**
-```json
+```http
 POST /deal
 ?provider=f0xxx
 &source=http://www.example.com/cid.car
@@ -310,11 +349,10 @@ table files { dataset, index, path, cid, selector }
 ```
 ### Configuration
 ```toml
-[indexer]
+[indexer_service]
 bind = "0.0.0.0"
 port = 3002
 enabled = true
-# Let's use sqlite for now
 db_path = "~/.singularity/indexer/data.db"
 token = "some token to allow write operations"
 ```
@@ -358,3 +396,39 @@ Authorization: Bearer token
     ]
 }
 ```
+
+## Retrieval Service
+### Purpose
+A light service that connects libp2p and can be used to download and merge files
+### Configuration
+```toml
+[connection]
+full_node_api = "http://127.0.0.1:1234"
+full_node_token = "token"
+indexer_api = "http://127.0.0.1:3002"
+[retrieval_service]
+enabled = true
+```
+### API - retrieval by path
+```json
+POST /retrieval
+{
+    "dataset": "<dataset>", 
+    "path": "/a/video/file.mp4",
+    "output": "/mnt/data",
+    "storage_provider_preference": {
+        "f0111": 100,
+        "f0112": 50
+    }
+}
+```
+**Implementation**
+1. Talk to indexer to get the CIDs of the path
+2. Talk to cid.contract to get the list of storage providers that has those files
+3. Test connection speed with storage providers
+4. Make partial/full retrieval with storage providers according to connection speed or user supplied preference
+5. Merge the file locally
+
+## Retrieval Client CLI
+### Purpose
+Interact with Retrieval Service to download something. It's a light wrapper around the Retrieval Service API

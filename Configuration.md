@@ -3,43 +3,58 @@
 orchestrator_url = "http://127.0.0.1:3001"
 indexer_url = "http://127.0.0.1:3002"
 http_hosting_url = "http://127.0.0.1:80"
+full_node_api = "http://127.0.0.1:1234"
+full_node_token = "token"
 
 [orchestrator]
 enabled = true
 bind = "127.0.0.1"
 port = 3001
-  [orchestrator.database]
-  sqlite3_path = "~/.singularity/orchestrator/data.db"
 
-[indexer]
+[orchestrator.deal_preparation]
+enabled = true
+db_path = "~/.singularity/deal_preparation/data.db"
+
+[orchestrator.proposal_tracking]
+enabled = true
+db_path = "~/singularity/proposal_tracking/data.db
+
+[orchestrator.replication]
+enabled = true
+db_path = "~/singularity/replication/data.db
+
+[orchestrator.ranking]
+enabled = true
+db_path = "~/singularity/ranking/data.db"
+
+[deal_preparation_worker]
+enabled = true
+paralleism = 2
+car_dir = "~/.singularity/cars"
+
+[http_hosting_service]
 enabled = true
 bind = "0.0.0.0"
+port = 80
+car_dir = "~/.singularity/http_hosting/"
+
+[deal_making_service]
+enabled = true
+bind = "127.0.0.1"
+port = 3003
+
+[indexer_service]
+bind = "0.0.0.0"
 port = 3002
-  [indexer.database]
-  sqlite3_path = "~/.singularity/indexer/data.db"
+enabled = true
+db_path = "~/.singularity/indexer/data.db"
+token = "some token to allow write operations"
 
 [web_ui]
 enabled = true
 bind = "127.0.0.1"
 port = 8080
 
-[deal_preparation]
-enabled = true
-min_deal_size = "16 GiB"
-max_deal_size = "32 GiB"
-car_dir = "~/.singularity/car_files"
-tmp_dir = "~/.singularity/tmp_dir"
-
-[http_hosting]
-enabled = true
-bind = "0.0.0.0"
-port = 80
-car_dir = "~/.singularity/car_files"
-
-[deal_making]
-enabled = true
-min_replicas = 3
-
-[retrieval]
+[retrieval_service]
 enabled = true
 ```
