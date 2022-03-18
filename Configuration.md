@@ -10,22 +10,22 @@ full_node_token = "token"
 enabled = true
 bind = "127.0.0.1"
 port = 3001
+[orchestrator.database]
+path = "~/.singularity/orchestrator/database"
+bind = "127.0.0.1"
+port = 27017
 
 [orchestrator.deal_preparation]
 enabled = true
-db_path = "~/.singularity/deal_preparation/data.db"
 
 [orchestrator.proposal_tracking]
 enabled = true
-db_path = "~/singularity/proposal_tracking/data.db
 
 [orchestrator.replication]
 enabled = true
-db_path = "~/singularity/replication/data.db
 
 [orchestrator.ranking]
 enabled = true
-db_path = "~/singularity/ranking/data.db"
 
 [deal_preparation_worker]
 enabled = true
@@ -47,8 +47,11 @@ port = 3003
 bind = "0.0.0.0"
 port = 3002
 enabled = true
-db_path = "~/.singularity/indexer/data.db"
 token = "some token to allow write operations"
+[indexer_service.database]
+path = "~/.singularity/indexer/database"
+bind = "127.0.0.1"
+port = 27018
 
 [web_ui]
 enabled = true

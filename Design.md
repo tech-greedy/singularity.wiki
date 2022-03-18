@@ -22,7 +22,6 @@ Manage deal preparation and [Deal Preparation Workers](#deal-preparation-worker)
 ```toml
 [orchestrator.deal_preparation]
 enabled = true
-db_path = "~/.singularity/deal_preparation/data.db"
 ```
 #### Database Models - SQL
 ```
@@ -170,7 +169,6 @@ full_node_api = "http://127.0.0.1:1234"
 full_node_token = "token"
 [orchestrator.proposal_tracking]
 enabled = true
-db_path = "~/singularity/proposal_tracking/data.db
 ```
 #### Database Models
 ```
@@ -191,7 +189,6 @@ Ensure replication for the dataset
 ```toml
 [orchestrator.replication]
 enabled = true
-db_path = "~/singularity/replication/data.db
 ```
 #### Database Models
 ```
@@ -248,7 +245,6 @@ Periodically get the latest stats of storage providers from Pando and report dea
 ```yaml
 [orchestrator.ranking]
 enabled = true
-db_path = "~/singularity/ranking/data.db"
 ```
 #### Database Models - NoSQL
 ```
@@ -353,8 +349,11 @@ table files { dataset, index, path, cid, selector }
 bind = "0.0.0.0"
 port = 3002
 enabled = true
-db_path = "~/.singularity/indexer/data.db"
 token = "some token to allow write operations"
+[indexer_service.database]
+path = "~/.singularity/indexer/database"
+bind = "127.0.0.1"
+port = 27018
 ```
 ### API - Query
 **Request**
