@@ -5,6 +5,7 @@ indexer_url = "http://127.0.0.1:3002"
 http_hosting_url = "http://127.0.0.1:80"
 full_node_api = "http://127.0.0.1:1234"
 full_node_token = "token"
+database_url = "http://127.0.0.1/27017"
 
 [orchestrator]
 enabled = true

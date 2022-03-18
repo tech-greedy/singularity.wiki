@@ -23,7 +23,7 @@ Manage deal preparation and [Deal Preparation Workers](#deal-preparation-worker)
 [orchestrator.deal_preparation]
 enabled = true
 ```
-#### Database Models - SQL
+#### Database Models
 ```
 table workers (id, last_checked)
 table dataset (id, name, path)
@@ -34,14 +34,6 @@ table dataset_preparation_request (id, dataset_id, index, files, worker_id, comp
 Spin up the background thread to remove stale information from database every hour
 * Remove workers that has not been reporting health for more than an hour
 * Remove `files` column data from dataset_preparation_request table when the task has completed - this may take too much disk space.
-#### API - Report Health Check
-**Request**
-```http
-GET /report_worker_health?worker_id=<worker_id>
-```
-**Implementation**
-
-Update the database table `workers`
 
 #### API - Prepare dataset
 **Request**
@@ -66,80 +58,6 @@ Validate `path`, `min_size`, `max_size`. Store the request in the database table
 }
 ```
 
-#### API - Get work
-**Request**
-```json
-GET /poll_work?worker_id=<woker_id>
-```
-**Implementation**
-
-Always start with any dataset that has not been scanned yet
-* Any incomplete dataset_scanning_request that does not have an assigned worker_id
-* Any incomplete dataset_scanning_request that has a worker_id that no longer reports health check
-If there is no dataset that has not been scanned yet, then look for preparation requests
-* Any incomplete dataset_preparation_request that does not have an assigned worker_id
-* Any incomplete dataset_preparation_request that has a worker_id that is no longer reporting health checks
-
-**Response for scanning work**
-```json
-{
-    "id": "work_id",
-    "type": "scan",
-    "dataset_id": "dataset_id",
-    "min_size": "1048576",
-    "max_size": "33554432"
-}
-```
-**Response for preparation work**
-```json
-{
-    "id": "work_id",
-    "type": "prepare",
-    "dataset_id": "dataset_id",
-    "index": 0,
-    "files": [
-        {
-            "path": "/mnt/dataset/path/file1.mp4",
-            "offset": "0",
-            "length": "1048576"
-        },
-        ...
-    ]
-}
-```
-
-#### API - Report work complete - for completing scanning work
-```json
-POST /work_complete?worker_id=<worker_id>&work_id=<work_id>
-{
-    "id": "work_id",
-    "type": "scan",
-    "dataset_id": "dataset_id",
-    "index": 0,
-    "files": [
-        {
-            "path": "/mnt/dataset/path/file1.mp4",
-            "offset": "0",
-            "length": "1048576"
-        },
-        ...
-    ],
-    "final": false
-}
-```
-#### API - Report work complete - for completing preparation work
-```json
-{
-    "id": "work_id",
-    "type": "prepare",
-    "dataset_id": "dataset_id",
-    "index": 0,
-    "cid": "cid",
-    "commp": "commp",
-    "size": "1048576",
-    "filename": "<cid>.car"
-}
-```
 #### API - Get deal preparation status
 **Request**
 ```
@@ -278,10 +196,47 @@ POST /ranking/lookup
 
 ## Deal Preparation Worker
 ### Purpose
-Every minute, poll for a task from orchestrator. See [Poll for work](#api---get-work)
-* If it's a task to scan the dataset, then start scanning the dataset and respond with the file strucure within each CAR archives whever that information is ready. See [Request for completing scanning work](#api---report-work-complete---for-completing-scanning-work)
-* If the task is to prepare the CAR archive, then start adding files to ipfs library and stream it out to the output directory while calculating commp at the same time. This process should not take extra memory. Output file will be named after their own cid, i.e. `<cid>.car`. Report back when the work is finished. See [Request for completing preparation work](#api---report-work-complete---for-completing-preparation-work). Also update indexer about the generated ipld dag structure. See [Indexer API - add index](#api---add-index)
-* Every minute, report health to orchestrator so the orchestrator knows it is still working on the task. See [Report Health Check](#api---report-health-check)
+Every minute, poll for a task from database. 
+
+Always start with any dataset that has not been scanned yet
+* Any incomplete dataset_scanning_request that does not have an assigned worker_id
+* Any incomplete dataset_scanning_request that has a worker_id that no longer reports health check
+If there is no dataset that has not been scanned yet, then look for preparation requests
+* Any incomplete dataset_preparation_request that does not have an assigned worker_id
+* Any incomplete dataset_preparation_request that has a worker_id that is no longer reporting health checks
+* If it's a task to scan the dataset, then start scanning the dataset and persist back to the database with the file strucure within each CAR archives whever that information is ready. i.e.
+```json
+{
+    "id": "work_id",
+    "type": "scan",
+    "dataset_id": "dataset_id",
+    "index": 0,
+    "files": [
+        {
+            "path": "/mnt/dataset/path/file1.mp4",
+            "offset": "0",
+            "length": "1048576"
+        },
+        ...
+    ],
+    "final": false
+}
+```
+* If the task is to prepare the CAR archive, then start adding files to ipfs library and stream it out to the output directory while calculating commp at the same time. This process should not take extra memory. Output file will be named after their own cid, i.e. `<cid>.car`. Save the result back to database when the work is finished. 
+```json
+{
+    "id": "work_id",
+    "type": "prepare",
+    "dataset_id": "dataset_id",
+    "index": 0,
+    "cid": "cid",
+    "commp": "commp",
+    "size": "1048576",
+    "filename": "<cid>.car"
+}
+```
+* Also update indexer about the generated ipld dag structure. See [Indexer API - add index](#api---add-index)
+* Every minute, update health tables in database so orchestrator knows it is still working on the task.
 ### Configuration
 ```toml
 [connection]
