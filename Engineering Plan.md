@@ -1,38 +1,35 @@
 # Engineering Plan (tentative)
 
 ## Milestone 1 - April
-### Deliverables
-The client can use the software to
-* prepare car files
+* Basic skeleton of each components
+* Deal preparation worker and API
+* Retrieval module
 
 ## Milestone 2 - May
-### Deliverables
-The client can use the software to
-* replicate dataset with choosen storage providers
-### Dependency
+* Replication Module
+* Deal Tracking Module
+
+**Dependency**
 * Boost client CLI - ETA 2022 April
 
-## Milestone 3 - June
-### Deliverables
-The client can use the software to
-* Retrieve file using dataset name and file name
-### Dependency
-* cid.contract
+## Milestone 3 - July
+* Bidbot integration
 
-## Milestone 4 - July
-### Deliverables
-The client can use the software 
-* Send deals with bidbot
-### Dependency
-* bidbot/powergate integration
+**Dependency**
 
-## Milestone 5 - August
-### Deliverables
+bidbot/powergate new API - ETA 2022 Q2
+
+## Milestone 4 - August
+* Web UI
+
+## Unknowns
 The client can use the software to 
 * Select storage providers based on their ranking
 * Define replication strategy based on ranking
 ### Dependency
 * Panko integration with filrep/estuary
-
-## Open questions
+### Open questions
 * Provide data to Panko - needs manual process to onboard each new providers and an authority to verify provider identity
+* Eliminate lotus dependency?
+* Deal tracking - use lotus or glif blob data
+* Ranking - let client to filter and choose miner rather than implementing a built-in algorithm

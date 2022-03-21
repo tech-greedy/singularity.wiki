@@ -18,9 +18,7 @@ singularity run
 ```
 
 ## Interact with the Daemon service
-When the daemon runs, it will stand up two ports for user interaction. 
-
-One is a Web API where the user call to upload files, manage deals and monitor status. The user can either make a request directly, i.e. via curl
+The user can make a request to the Daemon API to prepare datasets, manage deals and monitor status. The user can either make a request directly, i.e. via curl
 ```bash
 curl -X "GET" "http://127.0.0.1:3000/api/getstatus"
 ```
@@ -28,27 +26,34 @@ curl -X "GET" "http://127.0.0.1:3000/api/getstatus"
 ```bash
 singularity get-status
 ```
-
-Another one is a website which covers most functionality and is best for users who prefer graphical interface.
+The user can also go the the Web managemnt UI to interact with the service.
 
 ## Prepare a dataset
 To prepare a dataset for dealmaking, the user needs to store the dataset in a filesystem structure and then send the path of the dataset to the service, i.e.
 ```bash
-singularity upload /mnt/dataset/ --name test_dataset
+singularity prepare /mnt/dataset/ --name test_dataset
 ```
 
 If the user has singularity service deployed to multiple servers, he will need to ensure all of them have access to the dataset folder. If the dataset already hosted on AWS S3, Azure Blob Storage or Google Cloud Storage, the user can first mount them to local filesystem using fuse tools such as [goofys](https://github.com/kahing/goofys). This eliminate the need to download the dataset from S3 first.
 
 During this step, CAR files will be generated along with all metadata required for dealmaking. Those files will be hosted on an HTTP service to serve the car files to storage providers.
 
-## Make Deals
-Once the deal is prepared, the user can then define dealmaking strategy for this dataset, i.e.
+## Replicate dataset over Filecon storage providers
+As soon as the dataset starts being prepared, the user can start making define dealmaking strategy for this dataset, i.e.
 ```bash
-singularity deal --name test_dataset --min_copies 3 --criteria "panko.success_rate > 0.90" --criteria "id in (f01111,f02222,f03333)" --from f3xxxxxxxxxxxxx
+singularity replicate --name test_dataset --min_copies 3 --criteria "panko.success_rate > 0.90" --criteria "id in (f01111,f02222,f03333)" --from f3xxxxxxxxxxxxx
 ```
-For example, the above will initiate dealmaking process with certain storage provider selection critiria and minimum copy of the data. It's also possible to prepare dataset and make deals at the same time. This will start sending out deals as soon as an archive is generated, i.e.
+The above command will initiate replication process with certain storage provider selection critiria and minimum number of replicas. 
+
+It's also possible to combine the prepare and replication requests, i.e.
 ```bash
-singularity upload /mnt/dataset/ --name test_dataset --deal --min_copies 3 --criteria "panko.success_rate > 0.90" --criteria "id in (f01111,f02222,f03333)" --from f3xxxxxxxxxxxxx
+singularity upload /mnt/dataset/ --name test_dataset --replicate --min_copies 3 --criteria "panko.success_rate > 0.90" --criteria "id in (f01111,f02222,f03333)" --from f3xxxxxxxxxxxxx
+```
+
+## Select storage providers
+To make it easier for clients to choose the storage providers they want, below is a useful command to get storage providers that satisfy certain criterias. 
+```bash
+singularity storage-providers --criteria "panko.success_rate > 0.90" --criteria "id in (f01111,f02222,f03333)"
 ```
 
 ## Monitor Deal Status

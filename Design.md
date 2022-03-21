@@ -26,8 +26,7 @@ enabled = true
 #### Database Models
 ```
 table workers (id, last_checked)
-table dataset (id, name, path)
-table dataset_scanning_request (id, dataset_id, min_size, max_size, worker_id, complete)
+table dataset_scanning_request (id, name, path, min_size, max_size, worker_id, completed)
 table dataset_preparation_request (id, dataset_id, index, files, worker_id, completed, filename, cid, commp, size)
 ```
 #### Database routine maintenance
@@ -46,10 +45,6 @@ POST /prepare
     "max_size": "30 GiB"
 }
 ```
-**Implementation**
-
-Validate `path`, `min_size`, `max_size`. Store the request in the database table `dataset` and `dataset_scanning_request`.
-
 **Response**
 ```json
 200 OK
@@ -93,12 +88,18 @@ enabled = true
 table deals (replication_request_id, client, provider, proposal_cid, data_cid, deal_id, sector_id, expiration, status)
 ```
 #### Implementation
-Subscribe to lotus daemon chain notification
-1. if a new deal has been published, check with proposal we've already sent out, record the deal_id and mark it as published
-2. if a precommit message is received, check if any deal_id matches and mark it precommitted
-3. if a provecommit message is received, check if it corresponds to any precommit messages and mark it alive
-4. if a terminatesector message is received, check if it corresponds to any deal and mark it slashed
-5. handle chain reorg
+**Approach 1**
+Subscribe lotus daemon chain notification and update deal state according to [spec](https://spec.filecoin.io/#section-systems.filecoin_markets.onchain_storage_market.storage_deal_states)
+
+Pros - least latency, most accurate
+
+Cons - more coding, require lotus full node, require always-online
+
+**Approach 2**
+Get lotus deal information from [Glif endpoints](https://lotus.filecoin.io/developers/glif-nodes/#mainnet-endpoint).
+
+Pros - does not require lotus full node, can go offline and come back
+Cons - latency at least 10 minutes, require good connection speed to AWS
 
 ### Replication Module
 #### Purpose
@@ -156,15 +157,21 @@ GET /replication_status
 #### Purpose
 Periodically get the latest stats of storage providers from Pando and report deal making stats back to Pando.
 #### Integration with Pando
-**TBD**
+**As a consumer**
+
+Need documentation from Estuary/filrep once they finishes integration with Pando
+
+**As a provider**
+
+Requires publishing documentation so others can consume data. Also, require a verification mechanism for each client so that the data they published can be trusted by consumer.
 #### Integration with filrep
-**TBD**
+Noop as integration with Pando is enough.
 #### Configuration
 ```yaml
 [orchestrator.ranking]
 enabled = true
 ```
-#### Database Models - NoSQL
+#### Database Models
 ```
 storage_provider_id, filrep.success_rate, estuary.transfer_speed, ...
 ```
