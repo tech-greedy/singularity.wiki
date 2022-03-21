@@ -67,6 +67,6 @@ The response will include the overall progress of deal preparation and deal maki
 The prerequisite of retrieval is to have singularity running with Retrieval module enabled. The end users should be able to download any part of this dataset easily via CLI. 
 ```bash
 singularity retrieve --name test_dataset --path path/to/a/video.mp4 --output .
-singularity retrieve --name test_dataset --path path/to/all/videos/ --recursive --output .
+singularity retrieve --name test_dataset --path path/to/all/videos/ --output .
 singularity retrieve --name test_dataset --cid bafyxxxxx --output .
 ```
