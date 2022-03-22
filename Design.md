@@ -273,7 +273,7 @@ other_boost_client_cli_options = "such as lotus connection"
 ```
 ## API - make a deal
 **Request**
-```json
+```
 POST /deal
 {
     "wallet" : "f1xxxxxx",
@@ -343,13 +343,13 @@ database = "mongodb://127.0.0.1:37000"
 enabled = true
 bind = "127.0.0.1"
 port = 3002
-http_url_prefix = "http://example.com" // This will send out deal with URL http://example.com/bafyxxxx.car
+http_url_prefix = "http://example.com" # This will send out deal with URL http://example.com/bafyxxxx.car
 ```
 ## Implementation
 Stands up an API that accept replication request
 ### API - create replicate request
 **Request**
-```json
+```
 POST /replication/new
 {
     "datasetId": "id",
@@ -360,7 +360,7 @@ POST /replication/new
 ```
 ### API - update replicate request
 **Request**
-```json
+```
 POST /replication/update
 {
     "id": "id",
@@ -502,7 +502,7 @@ enabled = true
 ```
 ## API - lookup storage providers with criteria
 **Request**
-```json
+```
 POST /ranking/lookup
 {
     "limit": 100,
@@ -555,7 +555,7 @@ enabled = true
 ```
 ## API - query for files
 **Request**
-```json
+```
 GET /lookup?datasetName=test&path=/path/to/a/large/file.mp4
 GET /lookup?datasetName=test_dataset&path=/path/to/a/large/folder
 ```
