@@ -66,8 +66,8 @@ Whenever the service received a preparation request, it will insert an entry in 
 ``` typescript
 {
     id: string, // auto generated 
-    name: string // database name, provided by the client
-    path: string, // path of the database, provided by the client
+    name: string // dataset name, provided by the client
+    path: string, // path of the dataset, provided by the client
     minSize: string, // min size of the CAR archive, default to 0.6 * deal size
     maxSize: string, // max size of the CAR archive, default to 0.9 * deal size
     workerId: string, // worker assigned to this task
@@ -77,7 +77,7 @@ Whenever the service received a preparation request, it will insert an entry in 
 ### API - Create dataset preparation request
 **Request**
 ```
-POST /preparation/new
+POST /preparation
 {
     "name": "dataset_name",
     "path": "/mnt/dataset/path",
@@ -95,17 +95,15 @@ POST /preparation/new
 Once a preparation request is created, it cannot be updated.
 ### API - Pause/Resume/Remove dataset preparation request
 ```
-POST /preparation/pause
-POST /preparation/resume
-POST /preparation/remove
+POST /preparation/:id
 {
-    "id": "dataset_scanning_request_id"
+    "state": "paused|active|removed"
 }
 ```
 ### API - Get all dataset preparation requests
 **Request**
 ```
-GET /preparation/list
+GET /preparations
 ```
 **Response**
 ```json
@@ -127,10 +125,7 @@ GET /preparation/list
 ### API - Get details for a preparation request
 **Request**
 ```
-GET /preparation/status
-{
-    "id": "dataset_scanning_request_id"
-}
+GET /preparation/:id
 ```
 **Response**
 ```json
@@ -162,10 +157,7 @@ GET /preparation/status
 ### API - Get file list for a specific generation request
 **Request**
 ```
-GET /generation/status
-{
-    "id": "dataset_generation_request_id"
-}
+GET /generation/:id
 ```
 **Response**
 ```json
@@ -277,7 +269,7 @@ other_boost_client_cli_options = "such as lotus connection"
 POST /deal
 {
     "wallet" : "f1xxxxxx",
-    "privateKey" : "",
+    "keyPath" : "path/to/private/key",
     "verified" : true,
     "url" : "http://example.com/bafyxxxx.car",
     "pieceSize": 256,
@@ -350,7 +342,7 @@ Stands up an API that accept replication request
 ### API - create replicate request
 **Request**
 ```
-POST /replication/new
+POST /replication
 {
     "datasetId": "id",
     "minReplicas": 3,
@@ -361,25 +353,18 @@ POST /replication/new
 ### API - update replicate request
 **Request**
 ```
-POST /replication/update
+POST /replication/:id
 {
-    "id": "id",
     "minReplicas": 3,
     "criteria": "provider in (f0100, f0101, f0102) && success_rate > 0.5",
     "client": "client",
+    "state": "paused|active|removed"
 }
-```
-### API - pause/resume/remove replication request
-**Request**
-```
-POST /replication/pause
-POST /replication/resume
-POST /replication/remove
 ```
 ### API - get all replicate requests
 **Request**
 ```
-GET /replication/list
+GET /replications
 ```
 **Response**
 ```json
@@ -401,10 +386,7 @@ GET /replication/list
 ### API - get replicate request details
 **Request**
 ```
-GET /replication/status
-{
-    "id": "replication_request_id"
-}
+GET /replication/:id
 ```
 **Response**
 ```json
@@ -585,24 +567,24 @@ replication_service = "http://127.0.0.1:3002"
 ```
 ## Command - examples
 ```toml
-$ sin preparation start --name <name> --path <path> --deal-size 2GiB
+$ singularity preparation|prep start --name <name> --path <path> --deal-size 2GiB
 Accepted. dataset-id: 1234
-$ sin preparation pause <dataset_id>
-$ sin preparation resume <dataset_id>
-$ sin preparation remove <dataset_id>
-$ sin preparation list
-$ sin preparation status <dataset_id>
+$ singularity preparation pause <dataset_id>
+$ singularity preparation resume <dataset_id>
+$ singularity preparation remove <dataset_id>
+$ singularity preparation list
+$ singularity preparation status <dataset_id>
 
-$ sin replication start --dataset-id <dataset_id> --minReplicas <number> --criteria <criteria>
+$ singularity replication|rep start --dataset-id <dataset_id> --minReplicas <number> --criteria <criteria>
 Accepted. replication request-id: 5678
-$ sin replication update <request_id>
-$ sin replication pause <request_id>
-$ sin replication resume <request_id>
-$ sin replication remove <request_id>
-$ sin replication list
-$ sin replication status <request_id>
+$ singularity replication update <request_id>
+$ singularity replication pause <request_id>
+$ singularity replication resume <request_id>
+$ singularity replication remove <request_id>
+$ singularity replication list
+$ singularity replication status <request_id>
 
-$ sin provider lookup --id id1,id2,id3 --criteria <criteria>
+$ ssingularity provider lookup --id id1,id2,id3 --criteria <criteria>
 ```
 
 # Retrieval CLI
