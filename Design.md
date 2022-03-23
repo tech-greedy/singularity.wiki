@@ -566,7 +566,7 @@ deal_preparation_service = "http://127.0.0.1:3001"
 replication_service = "http://127.0.0.1:3002"
 ```
 ## Command - examples
-```toml
+```bash
 $ singularity preparation|prep start --name <name> --path <path> --deal-size 2GiB
 Accepted. dataset-id: 1234
 $ singularity preparation pause <dataset_id>
