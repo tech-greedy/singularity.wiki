@@ -628,6 +628,24 @@ full_node_token = ""
 singularity retrieve my.dataset.com/a/video/file.mp4 --output . [--provider f0xxxx]
 ```
 
+# Scalability
+## Deal Preparation
+The deal preparation can be scaled by increasing the number of deal preparation worker. Currently, it takes about 4 minutes to prepare a 32GiB CAR file. After scaling out, the bottleneck will become the disk speed. Below is the estimate of deal preparation speed depending on the hardware spec
+| Storage Type | IO | TiB per day |
+| -- | -- | -- |
+| Single SATA HDD | 200 MB/s | 8 TB |
+| Raid 10 with 8 HDD | 800 MB/s | 36 TB |
+| SAN network | up to 20 GB/s | 800 TB |
+## Replication
+Since all deals are made with boost client, each deal making is lightweight and does not need additional node to scale out. The bottleneck will be the data transfer from client's HTTP server to storage provider. The software provides a built-in HTTP server but the client can substitute with any other HTTP server, even S3. Below is the estimate of deals made per day depending on the Internet speed. This estimate is the upper bound and the actual speed may be significantly lower.
+| Internet Speed | Deal making per day |
+| -- | -- |
+| 1 Gbps | 8 TB |
+| 10 Gbps | 80 TB |
+| 200 Gbps | 1.6 PB |
+
+#
+
 # Testing Plan
 ## Phase 1 - component testing
 We shall start testing while developping the software. 
@@ -655,7 +673,8 @@ We shall start testing while developping the software.
 ## Phase 2 - end to end testing
 In this phase, we will be onboarding a selected dataset (~100TiB) with selected storage providers (SPX or enterprise WG). All components will be involved during this phase of testing to make sure each components are integrated well with each other.
 
-## Phase 3 - infrastructure testing
+## Phase 3 - modularization testing
 In this phase, we will start deploying the solution to multiple nodes and achieve horizontal scalability. We will also setup different components in a different node to validate the connectivity and configuration. We will also validate modularization of the software as described in [Modularize](#modularize)
 
-## Phase 4 - 
+## Phase 4 - scalability testing
+In this phase, we will deploy solution with bigger scale and will demonstrate onboarding PiB of dataset within 30 days with selected storage providers (SPX or enterprise WG)
