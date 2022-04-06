@@ -300,7 +300,7 @@ This will return an IPFS link, i.e. `/ipfs/bafyxxx`
 The retrieval follows below steps
 1. The user supplys the domain and the path to the folder or file to retrieve, i.e. `singularity retrieve my.dataset.com/path/to/file.mp4`
 2. The software looks up the ipfs dag object under `/ipns/my.dataset.com/path/to/file.mp4`, the data contains the type of the object as well as a list of `SourceInfo`
-3. If the sourceInfo contains a single entry, then the item was not splitted and can retrieved using the dataCid and the data model selector
+3. If the sourceInfo contains a single entry, then the item was not splitted and can be retrieved using the dataCid and the data model selector
 4. If the sourceInfo contains multiple entries, then the item has been splitted. Download each entry and reassemble them using the `offset`, `length` and `filesize` information.
 5. To map the dataCid to the actual storage provider that stores this data, use the `cid.contact` built by Protocol Lab.
 
@@ -627,3 +627,35 @@ full_node_token = ""
 ```bash
 singularity retrieve my.dataset.com/a/video/file.mp4 --output . [--provider f0xxxx]
 ```
+
+# Testing Plan
+## Phase 1 - component testing
+We shall start testing while developping the software. 
+### Deal Preparation
+* Test deal preparation with files of different sizes, from 1 byte to 1 TiB.
+* Test deal preparation with folders containing different files of different sizes
+* Test deal preparation with files of different types, including hidden files
+* Test deal preparation with files that does not have read access
+* Test deal preparation with files that are changed during preparation
+* Test deal preparation with remote mounted file system such as AWS S3
+* Verify computed CIDs
+* Verify computed Metadata DAG
+### Deal Tracking
+* Test deal tracking with existing client addresses
+### Reputation Service
+* Test reputation service with data from Pando
+### Deal Making Service
+* Test the deal making API to confirm deal being made to corresponding storage providers
+### Replication Service
+* Test deal making with selected storage providers (SPX or enterprise wg)
+* Monitor deal making with deals in different state, including failed and slashed.
+### Retrieval
+* Test retrieval CLI with sealed deals and published index metadata
+
+## Phase 2 - end to end testing
+In this phase, we will be onboarding a selected dataset (~100TiB) with selected storage providers (SPX or enterprise WG). All components will be involved during this phase of testing to make sure each components are integrated well with each other.
+
+## Phase 3 - infrastructure testing
+In this phase, we will start deploying the solution to multiple nodes and achieve horizontal scalability. We will also setup different components in a different node to validate the connectivity and configuration. We will also validate modularization of the software as described in [Modularize](#modularize)
+
+## Phase 4 - 
