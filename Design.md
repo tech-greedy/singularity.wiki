@@ -49,6 +49,7 @@ database = "mongodb://127.0.0.1:37000"
 enabled = true
 bind = "127.0.0.1"
 port = 3001
+ipfs_api = "http://127.0.0.1:5001"
 ```
 ## Deal Preparation
 The service will perform simple validation of the request and store the request in the database table. The preparation request is fulfilled with two steps by the Deal Preparation Workers
@@ -66,6 +67,7 @@ Whenever the service received a preparation request, it will insert an entry in 
     maxSize: string, // max size of the CAR archive, default to 0.9 * deal size
     workerId: string, // worker assigned to this task
     status: string // active, paused, removed, completed
+    indexCid: string
 }
 ```
 ### API - Create dataset preparation request
@@ -250,6 +252,59 @@ To generate car files and calculate commp
 3. To save some disk IO, the above two can be accomplished in one go with streaming
 4. Save the dataCid, pieceCid, pieceSize to database
 5. The CAR files will be generated under `out_dir` with filename `<cid>.car`. Those files will be picked up by the HTTP hosting server
+
+
+## Indexing Request
+### Purpose
+Store the index and metadata in IPFS. 
+### Design
+The goal of the index is to allow end user to visit individual files or folders with similar experience of visiting files from local file system. The design needs to address a few things
+1. If the folder or the file is splitted across different deals, they need to be reassembled back
+2. The user should be able to search for files they want by filename and path
+3. Avoid dependency on a centralized or a single service endpoint
+
+To achieve above goals, we want to leverage IPFS as a storage to store the metadata for the file structures and IPNS to provide a fixed path to look for such metadata. The metadata will be structured simiarly to Unixfs, with DAG-PB codec.
+```protobuf
+message Data {
+	enum DataType {
+		Raw = 0;
+		Directory = 1;
+		File = 2;
+		Metadata = 3;
+		Symlink = 4;
+		HAMTShard = 5;
+	}
+
+	required DataType Type = 1;
+	required uint64 filesize = 2;
+    repeated SourceInfo sources = 3;
+}
+message SourceInfo {
+    required string dataCid = 1;
+    optional string selector = 2;
+    optional uint64 offset = 3;
+    optional uint64 length = 4;
+}
+```
+When all CAR files are generated from the original dataset, the software will assemble the DAG and pin the object to IPFS network. The client can then utlize [DNSLink](https://docs.ipfs.io/concepts/dnslink/) to publish the object to their DNS records.
+
+Once published, the metadata can be queryable with a human friendly IPFS path or URL via IPFS Gateway. To get how to download a file or folder, for example
+`ipfs dag get /ipns/my.dataset.com/path/to/folder/or/file.txt`
+
+### Client Experience
+Once the dataset has been prepared, the client can request for the dataset metadata IPFS link via
+
+`singularity preparation status`
+This will return an IPFS link, i.e. `/ipfs/bafyxxx`
+
+### Retrieval
+The retrieval follows below steps
+1. The user supply the domain and the path to the folder or file to retrieve, i.e. `singularity retrieve my.dataset.com/path/to/file.mp4`
+2. The software looks up the ipfs dag object under `/ipns/my.dataset.com/path/to/file.mp4`, the data contains the type of the object as well as a list of `SourceInfo`
+3. If the sourceInfo contains a single entry, then the item was not splitted and can retrieved using the dataCid and the data model selector
+4. If the sourceInfo contains multiple entries, then the item has been splitted. Download each entry and reassemble them using the `offset`, `length` and `filesize` information.
+5. To map the dataCid to the actual storage provider that stores this data, use the `cid.contact` built by Protocol Lab.
+
 
 # Deal Making Service
 ## Purpose
@@ -526,59 +581,6 @@ bind = "0.0.0.0"
 port = 80
 car_dir = ".singularity/cars/"
 ```
-
-# Index Pinning Service
-## Purpose
-Store the index and metadata in IPFS. 
-## Design
-The goal of the index is to allow end user to visit individual files or folders with similar experience of visiting files from local file system. The design needs to address a few things
-1. If the folder or the file is splitted across different deals, they need to be reassembled back
-2. The user should be able to search for files they want by filename and path
-3. Avoid dependency on a centralized or a single service endpoint
-
-To achieve above goals, we want to leverage IPFS as a storage to store the metadata for the file structures and IPNS to provide a fixed path to look for such metadata. The metadata will be structured simiarly to Unixfs, with DAG-PB codec.
-```protobuf
-message Data {
-	enum DataType {
-		Raw = 0;
-		Directory = 1;
-		File = 2;
-		Metadata = 3;
-		Symlink = 4;
-		HAMTShard = 5;
-	}
-
-	required DataType Type = 1;
-	required uint64 filesize = 2;
-    repeated SourceInfo sources = 3;
-}
-message SourceInfo {
-    required string dataCid = 1;
-    optional string selector = 2;
-    optional uint64 offset = 3;
-    optional uint64 length = 4;
-}
-```
-When all CAR files are generated from the original dataset, the software will assemble the DAG and pin the object to IPFS network. The client can then utlize [DNSLink](https://docs.ipfs.io/concepts/dnslink/) to publish the object to their DNS records.
-
-Once published, the metadata can be queryable with a human friendly IPFS path or URL via IPFS Gateway. To get how to download a file or folder, for example
-`ipfs dag get /ipns/my.dataset.com/path/to/folder/or/file.txt`
-
-### Client Experience
-Once the dataset has been prepared, the client can request for the dataset metadata IPFS link via
-
-`singularity preparation status`
-This will return an IPFS link, i.e. `/ipfs/bafyxxx`
-
-### Retrieval
-The retrieval follows below steps
-1. The user supply the domain and the path to the folder or file to retrieve, i.e. `singularity retrieve my.dataset.com/path/to/file.mp4`
-2. The software looks up the ipfs dag object under `/ipns/my.dataset.com/path/to/file.mp4`, the data contains the type of the object as well as a list of `SourceInfo`
-3. If the sourceInfo contains a single entry, then the item was not splitted and can retrieved using the dataCid and the data model selector
-4. If the sourceInfo contains multiple entries, then the item has been splitted. Download each entry and reassemble them using the `offset`, `length` and `filesize` information.
-5. To map the dataCid to the actual storage provider that stores this data, use the `cid.contact` built by Protocol Lab.
-
-
 
 # Client CLI
 ## Purpose
