@@ -305,6 +305,8 @@ The retrieval follows below steps
 4. If the sourceInfo contains multiple entries, then the item has been splitted. Download each entry and reassemble them using the `offset`, `length` and `filesize` information.
 5. To map the dataCid to the actual storage provider that stores this data, use the `cid.contact` built by Protocol Lab.
 
+### Future Extension
+User space file system mount (FUSE) will be possible as the above data structure provides sufficient data for POSIX readdir, getattr and read.
 
 # Deal Making Service
 ## Purpose
