@@ -288,18 +288,17 @@ message SourceInfo {
 ```
 When all CAR files are generated from the original dataset, the software will assemble the DAG and pin the object to IPFS network. The client can then utlize [DNSLink](https://docs.ipfs.io/concepts/dnslink/) to publish the object to their DNS records.
 
-Once published, the metadata can be queryable with a human friendly IPFS path or URL via IPFS Gateway. To get how to download a file or folder, for example
-`ipfs dag get /ipns/my.dataset.com/path/to/folder/or/file.txt`
+Once published, the metadata can be queryable with a human friendly IPFS path or URL via IPFS Gateway. 
 
 ### Client Experience
-Once the dataset has been prepared, the client can request for the dataset metadata IPFS link via
+Once the dataset has been prepared, the client can retrieve the IPFS path for the metadata object.
 
 `singularity preparation status`
 This will return an IPFS link, i.e. `/ipfs/bafyxxx`
 
 ### Retrieval
 The retrieval follows below steps
-1. The user supply the domain and the path to the folder or file to retrieve, i.e. `singularity retrieve my.dataset.com/path/to/file.mp4`
+1. The user supplys the domain and the path to the folder or file to retrieve, i.e. `singularity retrieve my.dataset.com/path/to/file.mp4`
 2. The software looks up the ipfs dag object under `/ipns/my.dataset.com/path/to/file.mp4`, the data contains the type of the object as well as a list of `SourceInfo`
 3. If the sourceInfo contains a single entry, then the item was not splitted and can retrieved using the dataCid and the data model selector
 4. If the sourceInfo contains multiple entries, then the item has been splitted. Download each entry and reassemble them using the `offset`, `length` and `filesize` information.
