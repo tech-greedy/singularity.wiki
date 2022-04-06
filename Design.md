@@ -2,35 +2,29 @@
 ![Architecture Diagram](architecture.png)
 
 # Design Goal
-Have a modularized and simple software solution to allow both users to store and retrieve files within Filecoin storage provider network.
+Have a modularized and simple software solution to allow clients to store and end users to retrieve files via Filecoin storage provider network.
 
 # Components
-| Component | Responsibility | Database Collections Dependency | Other Dependency |
-| -- | -- | -- | --|
-| [Deal Preparation Service](#deal-preparation-service) | Accept request from client to prepare dataset. | [`ScanningRequest`](#database-model-scanningrequest), [`GenerationRequest`](#database-model-generationrequest), [`HealthCheck`](#database-model-healthcheck) | - |
-| [Deal Preparation Worker](#deal-preparation-worker) | Scan dataset folder, split dataset into chunks, prepare CAR files and calculate commp. | [`ScanningRequest`](#database-model-scanningrequest), [`GenerationRequest`](#database-model-generationrequest), [`HealthCheck`](#database-model-healthcheck) | - |
-| [Deal Making Service](#deal-making-service) | Wrap around Boost Client CLI that can be used to send out stateless deals | - | Boost Client CLI and its dependencies |
-| [Deal Tracking Service](#deal-tracking-service) | Update the deal state by looking at on-chain messages | [`DealState`](#database-models-dealstate) | lotus for chain head notification |
-| [Replication Service](#replication-service) | Replicate prepared dataset to Filecoin storage providers | [`ReplicationRequest`](#database-model-replicationrequest), [`DealState`](#database-models-dealstate), [`GenerationRequest`](#database-model-generationrequest), [`ProviderMetric`](#database-model-providermetric) | - |
-| [Ranking Service](#ranking-service) | Subscribe to provider metrics published by estuary/filrep via panko | [`ProviderMetric`](#database-model-providermetric) | Panko integration with Estuary/Filrep |
-| [Http Hosting Service](#http-hosting-service) | Host the generated car files | - | - |
-| [Indexer Service](#indexer-service) | Map dataset and filepath to cid, storage provider id and data model path selector so retriever can know where to download a specific file. | [`DatasetFileMapping`](#database-model-datasetfilemapping) | - |
+| Component | Responsibility | External Dependencies |
+| -- | -- | -- |
+| [Deal Preparation Service](#deal-preparation-service) | Accept request from client to prepare dataset. | - |
+| [Deal Preparation Worker](#deal-preparation-worker) | Scan dataset folder, split dataset into chunks, prepare CAR files and calculate commp. | - |
+| [Deal Making Service](#deal-making-service) | Wrap around Boost Client CLI that can be used to send out stateless deals | Boost Client CLI and its dependencies |
+| [Deal Tracking Service](#deal-tracking-service) | Update the deal state by looking at on-chain messages | lotus for chain head notification |
+| [Replication Service](#replication-service) | Replicate prepared dataset to Filecoin storage providers | - |
+| [Ranking Service](#ranking-service) | Subscribe to provider metrics published by estuary/filrep via panko | Panko integration with Estuary/Filrep |
+| [Http Hosting Service](#http-hosting-service) | Host the generated car files | - |
+| [Indexer Service](#indexer-service) | Map dataset and filepath to cid, storage provider id and data model path selector so retriever can know where to download a specific file. | - |
 
 # Modularize
-By default, all services will be run on a single host and uses the same database. However, all of above components can be run on different host as long as they are connecting to the database that contains the collections they need. 
+With the default configuration, all services/modules will be run on a single host and uses the same database. However, all of above components can be run on different host as long as they are connecting to the database that contains the collections they need. 
 
-Below table summarizes the behavior when certain component is disabled and what can be a substition for a disabled component.
+The software can also be utilized in a creative way to offer part of the feature to users. Below table summarizes how end user scenarios maps to what components to enable if the user does not want to enable all contained modules.
 
-| Component | Behavior when disabled | Substitution |
+| Scenario | Components to enable | Details |
 | -- | -- | -- |
-| Deal Preparation Service | No new dataset preparation request is accepted. Current request will continue until finishes. | - |
-| Deal Preparation Worker | Dataset preparation will be paused until a new worker joins. | Can scale up and down any time |
-| Deal Making Service | Not able to send out any deals. Existing deal tracking will continue to work. | Any tool that can be used to make deal with HTTP link |
-| Deal Tracking Service | Not able to update state for deals that is being sent out. Deal will still be made to storage providers who have not been proposed before. | This can be substituted by a centralized deal state cloud service |
-| Replication Service | Not able to send out any deals. Existing deal tracking will continue to work. | - |
-| Ranking Service | Not able to get latest metrics about storage provider. Current selection criteria will continue to work with stale data. | Any solution that update provider metrics to underlying database |
-| Http Hosting Service | Storage provider will not be able to download the CAR file. | Any HTTP hosting solution |
-| Indexer Service | Users are not able to retrieve by file path. Retrieve by CID will continue to work. | Any queryable database solution |
+| As a client, I just need to prepare some CAR files from a dataset | [Deal Preparation Service](#deal-preparation-service), [Deal Preparation Worker](#deal-preparation-worker) | CAR files will be generated. `dataCid`, `pieceCid` and `ipld dag` structure will be saved in the database |
+| As a client, I have some CAR files on hand and just need to replicate them with selected storage providers | [Deal Making Service](#deal-making-service), [Deal Tracking Service](#deal-tracking-service), [Replication Service](#replication-service) | Client can also use [Ranking Service](#ranking-service) to filter and select the storage providers. `pieceCid` and `dataCid` will be generated if the client does not provide them |
 
 # Database
 All databases used by above services will be MongoDB service. By default, A local MongoDb service will be shipped with the software and automatically starts up. More experienced users can setup their own database and provide a connection string in the config.
@@ -92,8 +86,10 @@ POST /preparation
     "id": "xxxxx"
 }
 ```
-Once a preparation request is created, it cannot be updated.
 ### API - Pause/Resume/Remove dataset preparation request
+Once a preparation request is created, it can be paused, resumed and removed.
+* Paused means all dataset preparation and generation should no longer happening however can be resumed later
+* Removed means removing the entry in the database
 ```
 POST /preparation/:id
 {
@@ -177,7 +173,7 @@ GET /generation/:id
         ...
     ],
     "workerId": "xxx",
-    "status": "active",
+    "state": "active",
     "dataCid": "bafy",
     "pieceCid": "bafy",
     "pieceSize": 1024
@@ -219,6 +215,8 @@ To scan the dataset
 3. Once the size of the chunk is between `minSize` and `maxSize`, start with a new chunk
 4. If the size of a file is to large to put into a chunk, split the file to hit the chunk `minSize`
 
+Caveat: Due to IPFS chunking, the resulting CAR files may be smaller than expected if there are duplicate chunks, i.e. duplicate file or file content.
+
 Once scanned, all chunks have their own list of file paths. Save the filelist within each chunk to database `GenerationRequest` table so another worker will pick up the generation request later.
 ### Database Model `GenerationRequest`
 ``` typescript
@@ -235,7 +233,7 @@ Once scanned, all chunks have their own list of file paths. Save the filelist wi
         end: number // both start and end being non zero indicates partial file
     }[],
     workerId: string, // assigned worker
-    state: string, // active, paused, removed, completed
+    status: string, // active, paused, removed, completed
     dataCid: string, // root cid of ipld
     pieceCid: string, // commp
     pieceSize: number // deal size
@@ -249,8 +247,9 @@ The worker will periodically look for `GenerationRequest` that
 To generate car files and calculate commp
 1. Build IPLD DAG representing the unixfs structure of the file list. [Reference code](https://github.com/filedrive-team/go-graphsplit/blob/main/chunk.go)
 2. Calculate CommP using code from [stream-commp](https://github.com/filecoin-project/go-fil-commp-hashhash/tree/master/cmd/stream-commp)
-3. Save the dataCid, pieceCid, pieceSize to database while removing fileList to save some space.
-4. The CAR files will be generated under `out_dir` with filename `<cid>.car`. Those files will be picked up by the HTTP hosting server
+3. To save some disk IO, the above two can be accomplished in one go with streaming
+4. Save the dataCid, pieceCid, pieceSize to database
+5. The CAR files will be generated under `out_dir` with filename `<cid>.car`. Those files will be picked up by the HTTP hosting server
 
 # Deal Making Service
 ## Purpose
@@ -264,6 +263,8 @@ enabled = true
 other_boost_client_cli_options = "such as lotus connection"
 ```
 ## API - make a deal
+Note, this is just an example and will depend on the outcome of boost client.
+
 **Request**
 ```
 POST /deal
@@ -288,12 +289,15 @@ POST /deal
 # Deal Tracking Service
 ## Purpose
 Periodically update the status for each proposal_cid and deal_id
-## Implementation
+## Implementation Approach 1
 Subscribe lotus daemon chain notification and update deal state according to [deal state spec](https://spec.filecoin.io/#section-systems.filecoin_markets.onchain_storage_market.storage_deal_states). Updated deal states will be stored in database.
 * Unpublished -> Published, triggered by PublishStorageDeals
 * Published -> Deleted, if sealing takes too long
 * Published -> Active, after successful PreCommit and ProveCommit
 * Active -> Deleted, if expired or teminated
+## Implementation Approach 2
+* Use filfox API to get deal IDs for a specific client.
+* Use Glif nodes to check deal status for those published deals
 ## Configuration
 ```toml
 [connection]
@@ -310,7 +314,7 @@ enabled = true
     client: string,
     provider: string,
     proposalCid: string,
-    dataCid: string,
+    label: string,
     dealId: number,
     sectorId: number,
     activation: number,
@@ -321,8 +325,6 @@ enabled = true
     lastHeight: number // to track which height to resume when coming back online
 }
 ```
-## Open Question
-How to handle chain reorganization
 
 # Replication Service
 ## Purpose
@@ -339,12 +341,26 @@ http_url_prefix = "http://example.com" # This will send out deal with URL http:/
 ```
 ## Implementation
 Stands up an API that accept replication request
-### API - create replicate request
+### API - create replicate request for a dataset
 **Request**
 ```
 POST /replication
 {
     "datasetId": "id",
+    "minReplicas": 3,
+    "criteria": "provider in (f0100, f0101, f0102) && success_rate > 0.5",
+    "client": "client",
+}
+```
+### API - create replicate request for a car file
+**Request**
+```
+POST /replication
+{
+    "path": "/mnt/dataset/bafy.car",
+    "dataCid": "bafy...",
+    "pieceCid": "bafy...",
+    "pieceSize": 1024,
     "minReplicas": 3,
     "criteria": "provider in (f0100, f0101, f0102) && success_rate > 0.5",
     "client": "client",
@@ -450,10 +466,6 @@ Periodically look at the replication request table
 ## Implementation with bidbot route
 Forward the replication request to bidbot auctioneer. Currently it is not clear how the API will look like, but it should be some API where we can send the HTTP url along with other options such as minimum copy of replicas and get a jobId in the response. We can later query the API again with the jobId to get the status of the replication request
 
-## Open Question
-* Speed control - does Boost Client CLI tell whether to backoff
-* Priced deals - do we need it
-
 # Ranking Service
 ## Purpose
 Periodically get the latest stats of storage providers from Pando and report deal making stats back to Pando.
@@ -515,46 +527,58 @@ port = 80
 car_dir = ".singularity/cars/"
 ```
 
-# Indexer Service
+# Index Pinning Service
 ## Purpose
-Store a mapping from dataset file path to cid, as well as the ipld selector that can be used to make a partial retrieval.
-## Database Model `DatasetFileMapping`
-```typescript
-{
-    datasetId: string,
-    datasetName: string,
-    filePath: string,
-    dataCid: string,
-    ipldSelector: string
+Store the index and metadata in IPFS. 
+## Design
+The goal of the index is to allow end user to visit individual files or folders with similar experience of visiting files from local file system. The design needs to address a few things
+1. If the folder or the file is splitted across different deals, they need to be reassembled back
+2. The user should be able to search for files they want by filename and path
+3. Avoid dependency on a centralized or a single service endpoint
+
+To achieve above goals, we want to leverage IPFS as a storage to store the metadata for the file structures and IPNS to provide a fixed path to look for such metadata. The metadata will be structured simiarly to Unixfs, with DAG-PB codec.
+```protobuf
+message Data {
+	enum DataType {
+		Raw = 0;
+		Directory = 1;
+		File = 2;
+		Metadata = 3;
+		Symlink = 4;
+		HAMTShard = 5;
+	}
+
+	required DataType Type = 1;
+	required uint64 filesize = 2;
+    repeated SourceInfo sources = 3;
+}
+message SourceInfo {
+    required string dataCid = 1;
+    optional string selector = 2;
+    optional uint64 offset = 3;
+    optional uint64 length = 4;
 }
 ```
-## Configuration
-```toml
-[indexer_service]
-bind = "0.0.0.0"
-port = 3003
-enabled = true
-```
-## API - query for files
-**Request**
-```
-GET /lookup?datasetName=test&path=/path/to/a/large/file.mp4
-GET /lookup?datasetName=test_dataset&path=/path/to/a/large/folder
-```
-**Response for splitted folder or file**
-```json
-[
-    {
-        "dataCid": "cid1",
-        "ipldSelector": "Links/0/Hash/Links/0/Hash"
-    },
-    {
-        "dataCid": "cid2",
-        "ipldSelector": "Links/0/Hash/Links/0/Hash"
-    },
-    ...
-]
-```
+When all CAR files are generated from the original dataset, the software will assemble the DAG and pin the object to IPFS network. The client can then utlize [DNSLink](https://docs.ipfs.io/concepts/dnslink/) to publish the object to their DNS records.
+
+Once published, the metadata can be queryable with a human friendly IPFS path or URL via IPFS Gateway. To get how to download a file or folder, for example
+`ipfs dag get /ipns/my.dataset.com/path/to/folder/or/file.txt`
+
+### Client Experience
+Once the dataset has been prepared, the client can request for the dataset metadata IPFS link via
+
+`singularity preparation status`
+This will return an IPFS link, i.e. `/ipfs/bafyxxx`
+
+### Retrieval
+The retrieval follows below steps
+1. The user supply the domain and the path to the folder or file to retrieve, i.e. `singularity retrieve my.dataset.com/path/to/file.mp4`
+2. The software looks up the ipfs dag object under `/ipns/my.dataset.com/path/to/file.mp4`, the data contains the type of the object as well as a list of `SourceInfo`
+3. If the sourceInfo contains a single entry, then the item was not splitted and can retrieved using the dataCid and the data model selector
+4. If the sourceInfo contains multiple entries, then the item has been splitted. Download each entry and reassemble them using the `offset`, `length` and `filesize` information.
+5. To map the dataCid to the actual storage provider that stores this data, use the `cid.contact` built by Protocol Lab.
+
+
 
 # Client CLI
 ## Purpose
@@ -593,17 +617,10 @@ A CLI tool that connects to libp2p and can be used to download and merge files
 ## Configuration
 ```toml
 [connection]
-full_node_api = "http://127.0.0.1:1234"
-full_node_token = "token"
-indexer_api = "http://127.0.0.1:3002"
+full_node_api = "https://api.node.glif.io"
+full_node_token = ""
 ```
 ## Command - Retrieve file by path
 ```bash
-sin retrieve --name dataset --path /a/video/file.mp4 --output . [--provider f0xxxx]
+singularity retrieve my.dataset.com/a/video/file.mp4 --output . [--provider f0xxxx]
 ```
-**Implementation**
-1. Talk to indexer to get the CIDs of the path
-2. Talk to cid.contract to get the list of storage providers that has those files
-3. Test connection speed with storage providers
-4. Make partial/full retrieval with storage providers according to connection speed or user supplied preference
-5. Merge the file locally
