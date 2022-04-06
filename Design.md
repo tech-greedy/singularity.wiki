@@ -14,7 +14,6 @@ Have a modularized and simple software solution to allow clients to store and en
 | [Replication Service](#replication-service) | Replicate prepared dataset to Filecoin storage providers | - |
 | [Ranking Service](#ranking-service) | Subscribe to provider metrics published by estuary/filrep via panko | Panko integration with Estuary/Filrep |
 | [Http Hosting Service](#http-hosting-service) | Host the generated car files | - |
-| [Indexer Service](#indexer-service) | Map dataset and filepath to cid, storage provider id and data model path selector so retriever can know where to download a specific file. | - |
 
 # Modularize
 With the default configuration, all services/modules will be run on a single host and uses the same database. However, all of above components can be run on different host as long as they are connecting to the database that contains the collections they need. 
@@ -55,6 +54,7 @@ ipfs_api = "http://127.0.0.1:5001"
 The service will perform simple validation of the request and store the request in the database table. The preparation request is fulfilled with two steps by the Deal Preparation Workers
 1. Scanning - scan the dataset to understand the folder structure and split them into chunks
 2. Generation - for each chunk of the dataset, generate CAR files and compute commp
+3. Indexing - generate the index dag and pin to IPFS network
 
 Whenever the service received a preparation request, it will insert an entry in the database collection `ScanningRequest` so a worker can poll for this task later.
 ### Database Model `ScanningRequest`
@@ -518,6 +518,7 @@ Periodically look at the replication request table
 * Look for deals for each Chunk in `DealState` table, and for those that do not meet minReplica requirement
 * Find storage providers in `ProviderMetric` tables that satisfy the criteria
 * Send deals to storage providers using [Deal Making Service](#deal-making-service)
+* Exponential backoff if the storage provider rejects the deal
 
 ## Implementation with bidbot route
 Forward the replication request to bidbot auctioneer. Currently it is not clear how the API will look like, but it should be some API where we can send the HTTP url along with other options such as minimum copy of replicas and get a jobId in the response. We can later query the API again with the jobId to get the status of the replication request
@@ -630,21 +631,19 @@ singularity retrieve my.dataset.com/a/video/file.mp4 --output . [--provider f0xx
 
 # Scalability
 ## Deal Preparation
-The deal preparation can be scaled by increasing the number of deal preparation worker. Currently, it takes about 4 minutes to prepare a 32GiB CAR file. After scaling out, the bottleneck will become the disk speed. Below is the estimate of deal preparation speed depending on the hardware spec
-| Storage Type | IO | TiB per day |
-| -- | -- | -- |
-| Single SATA HDD | 200 MB/s | 8 TB |
-| Raid 10 with 8 HDD | 800 MB/s | 36 TB |
-| SAN network | up to 20 GB/s | 800 TB |
+The deal preparation can be scaled by increasing the number of deal preparation worker. Currently, with AMD SHA extension, it takes about 4 minutes to prepare a 32GiB CAR file. After scaling out, the bottleneck will become the disk speed. Below is the estimate of deal preparation speed depending on the hardware spec
+| Storage Type | IO | # of workers | TiB per day |
+| -- | -- | -- | -- |
+| Single SATA HDD | 200 MB/s | 1 | 8 TB |
+| Raid 10 with 8 HDD | 800 MB/s | 3 | 36 TB |
+| SAN network | up to 20 GB/s | 60 |800 TB |
 ## Replication
-Since all deals are made with boost client, each deal making is lightweight and does not need additional node to scale out. The bottleneck will be the data transfer from client's HTTP server to storage provider. The software provides a built-in HTTP server but the client can substitute with any other HTTP server, even S3. Below is the estimate of deals made per day depending on the Internet speed. This estimate is the upper bound and the actual speed may be significantly lower.
+Since all deals are made with boost client, each deal making is lightweight and does not need additional node to scale out. The bottleneck will be the data transfer from client's HTTP server to storage provider. The software provides a built-in HTTP server but the client can substitute with any other HTTP server, including hosting the data on S3. Below is the estimate of deals made per day depending on the Internet speed. This estimate is the upper bound and the actual speed may be significantly lower.
 | Internet Speed | Deal making per day |
 | -- | -- |
 | 1 Gbps | 8 TB |
 | 10 Gbps | 80 TB |
 | 200 Gbps | 1.6 PB |
-
-#
 
 # Testing Plan
 ## Phase 1 - component testing
@@ -660,8 +659,11 @@ We shall start testing while developping the software.
 * Verify computed Metadata DAG
 ### Deal Tracking
 * Test deal tracking with existing client addresses
+* Test deal tracking with deal state changing to published, active, slashed
 ### Reputation Service
 * Test reputation service with data from Pando
+### Bidbot Route
+* Test integration with Bidbot
 ### Deal Making Service
 * Test the deal making API to confirm deal being made to corresponding storage providers
 ### Replication Service
@@ -669,6 +671,7 @@ We shall start testing while developping the software.
 * Monitor deal making with deals in different state, including failed and slashed.
 ### Retrieval
 * Test retrieval CLI with sealed deals and published index metadata
+* Test retrieval of single file, single folder, whole dataset, splitted large file, splitted large folder
 
 ## Phase 2 - end to end testing
 In this phase, we will be onboarding a selected dataset (~100TiB) with selected storage providers (SPX or enterprise WG). All components will be involved during this phase of testing to make sure each components are integrated well with each other.
