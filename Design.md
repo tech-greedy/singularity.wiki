@@ -263,27 +263,19 @@ The goal of the index is to allow end user to visit individual files or folders 
 2. The user should be able to search for files they want by filename and path
 3. Avoid dependency on a centralized or a single service endpoint
 
-To achieve above goals, we want to leverage IPFS as a storage to store the metadata for the file structures and IPNS to provide a fixed path to look for such metadata. The metadata will be structured simiarly to Unixfs, with DAG-PB codec.
-```protobuf
-message Data {
-	enum DataType {
-		Raw = 0;
-		Directory = 1;
-		File = 2;
-		Metadata = 3;
-		Symlink = 4;
-		HAMTShard = 5;
-	}
-
-	required DataType Type = 1;
-	required uint64 filesize = 2;
-    repeated SourceInfo sources = 3;
+To achieve above goals, we want to leverage IPFS as a storage to store the metadata for the file structures and IPNS to provide a fixed path to look for such metadata. The metadata will be structured simiarly to Unixfs, but with DAG-CBOR codec.
+``` typescript
+DataModel {
+  __type: DataType,
+  __size: Number,
+  __source: SourceInfo[],
+  // And other subfiles
 }
-message SourceInfo {
-    required string dataCid = 1;
-    optional string selector = 2;
-    optional uint64 offset = 3;
-    optional uint64 length = 4;
+SourceInfo {
+    cid: string,
+    selector: string,
+    offset: Number,
+    length: Number
 }
 ```
 When all CAR files are generated from the original dataset, the software will assemble the DAG and pin the object to IPFS network. The client can then utlize [DNSLink](https://docs.ipfs.io/concepts/dnslink/) to publish the object to their DNS records.
