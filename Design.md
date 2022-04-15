@@ -12,7 +12,7 @@ Have a modularized and simple software solution to allow clients to store and en
 | [Deal Making Service](#deal-making-service) | Wrap around Boost Client CLI that can be used to send out stateless deals | Boost Client CLI and its dependencies |
 | [Deal Tracking Service](#deal-tracking-service) | Update the deal state by looking at on-chain messages | lotus for chain head notification |
 | [Replication Service](#replication-service) | Replicate prepared dataset to Filecoin storage providers | - |
-| [Ranking Service](#ranking-service) | Subscribe to provider metrics published by estuary/filrep via panko | Panko integration with Estuary/Filrep |
+| [Ranking Service](#ranking-service) | Subscribe to provider metrics published by estuary/filrep via pando | Pando integration with Estuary/Filrep |
 | [Http Hosting Service](#http-hosting-service) | Host the generated car files | - |
 
 # Modularize
@@ -524,8 +524,8 @@ No longer needed as Filrep will be publishing data to Pando. Only integration wi
 ### Open Questions
 Pando, as a pub-sub service based on libp2p, does not care about the data model of the underlying payload. It's up to the data provider and consumer to agree on a protocol for how to interprete the data transmitted. That means
 1. As a consumer of data from Estuary or filrep, they need to publish a document detailing how we may consume their published data
-2. As a provider of data to Panko, we will need to document how our data should be consumed and help consumers to integrate with our data. 
-3. As this software gets distributed to large clients, each client will have their own peer id. Each consumer will need to discover and trust those peer ids. Since any peer can publish data to Panko, there needs to be a way to certify the peer trustworthy. One way to do that is to have an organization serving as authority, who will verify identity for large clients and publish those whitelisted peerIds. Consumer will get the list of peerIds every day and trust the data coming from those peerIds. 
+2. As a provider of data to Pando, we will need to document how our data should be consumed and help consumers to integrate with our data. 
+3. As this software gets distributed to large clients, each client will have their own peer id. Each consumer will need to discover and trust those peer ids. Since any peer can publish data to Pando, there needs to be a way to certify the peer trustworthy. One way to do that is to have an organization serving as authority, who will verify identity for large clients and publish those whitelisted peerIds. Consumer will get the list of peerIds every day and trust the data coming from those peerIds. 
 ## Implementation
 Consume data from Pando, and update the corresponding database.
 ## Database Model `ProviderMetric`
